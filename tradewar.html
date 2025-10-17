@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>China-US Trade Flow Analysis</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.8rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: transform 0.3s ease;
+            border-left: 5px solid;
+        }
+
+        .stat-card.usa { border-left-color: #3b82f6; }
+        .stat-card.china { border-left-color: #ef4444; }
+        .stat-card.balance { border-left-color: #10b981; }
+        .stat-card.trend { border-left-color: #f59e0b; }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card i {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+        }
+
+        .stat-card.usa i { color: #3b82f6; }
+        .stat-card.china i { color: #ef4444; }
+        .stat-card.balance i { color: #10b981; }
+        .stat-card.trend i { color: #f59e0b; }
+
+        .stat-card h3 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .stat-card p {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .chart-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .chart-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #333;
+        }
+
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .trade-flow-container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .flow-diagram {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 40px 0;
+            flex-wrap: wrap;
+        }
+
+        .country-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            min-width: 200px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .country-box.china {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        .country-box.usa {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        }
+
+        .country-flag {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        .country-name {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .trade-value {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .flow-arrows {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .arrow {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 25px;
+            background: white;
+            border-radius: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            border: 2px solid #e5e7eb;
+        }
+
+        .arrow-value {
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .arrow-icon {
+            font-size: 1.2rem;
+            color: #6b7280;
+        }
+
+        .breakdown-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+            margin-top: 30px;
+        }
+
+        .breakdown-section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .breakdown-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #333;
+        }
+
+        .category-list {
+            list-style: none;
+        }
+
+        .category-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+        .category-item:last-child {
+            border-bottom: none;
+        }
+
+        .category-name {
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .category-value {
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .category-bar {
+            width: 100%;
+            height: 8px;
+            background: #f3f4f6;
+            border-radius: 4px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .category-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .category-fill.china { background: #ef4444; }
+        .category-fill.usa { background: #3b82f6; }
+
+        .timeline-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .timeline-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        .controls {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .year-selector {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .year-btn {
+            padding: 10px 20px;
+            border: 2px solid #3b82f6;
+            background: transparent;
+            color: #3b82f6;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .year-btn.active,
+        .year-btn:hover {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .loading i {
+            animation: spin 1s linear infinite;
+            font-size: 2rem;
+            margin-bottom: 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .flow-diagram {
+                flex-direction: column;
+                gap: 20px;
+            }
+
+            .breakdown-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .year-selector {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-chart-line"></i> China-US Trade Flow Analysis</h1>
+            <p>Comprehensive visualization of bilateral trade relations and economic flows</p>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stat-card usa">
+                <i class="fas fa-flag-usa"></i>
+                <h3 id="us-exports">$0B</h3>
+                <p>US Exports to China</p>
+            </div>
+            <div class="stat-card china">
+                <i class="fas fa-flag"></i>
+                <h3 id="china-exports">$0B</h3>
+                <p>China Exports to US</p>
+            </div>
+            <div class="stat-card balance">
+                <i class="fas fa-balance-scale"></i>
+                <h3 id="trade-balance">$0B</h3>
+                <p>Trade Balance</p>
+            </div>
+            <div class="stat-card trend">
+                <i class="fas fa-trending-up"></i>
+                <h3 id="growth-rate">0%</h3>
+                <p>Annual Growth Rate</p>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="year-selector">
+                <button class="year-btn" data-year="2020">2020</button>
+                <button class="year-btn" data-year="2021">2021</button>
+                <button class="year-btn active" data-year="2022">2022</button>
+                <button class="year-btn" data-year="2023">2023</button>
+                <button class="year-btn" data-year="2024">2024</button>
+            </div>
+        </div>
+
+        <div class="trade-flow-container">
+            <h2 class="chart-title">Bilateral Trade Flow Visualization</h2>
+            <div class="flow-diagram">
+                <div class="country-box usa">
+                    <div class="country-flag">🇺🇸</div>
+                    <div class="country-name">United States</div>
+                    <div class="trade-value" id="us-total">$0B Total Trade</div>
+                </div>
+                
+                <div class="flow-arrows">
+                    <div class="arrow">
+                        <span class="arrow-value" id="us-to-china">$0B</span>
+                        <i class="fas fa-arrow-right arrow-icon"></i>
+                    </div>
+                    <div class="arrow">
+                        <i class="fas fa-arrow-left arrow-icon"></i>
+                        <span class="arrow-value" id="china-to-us">$0B</span>
+                    </div>
+                </div>
+                
+                <div class="country-box china">
+                    <div class="country-flag">🇨🇳</div>
+                    <div class="country-name">China</div>
+                    <div class="trade-value" id="china-total">$0B Total Trade</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-grid">
+            <div class="chart-section">
+                <h2 class="chart-title">Trade Volume Over Time</h2>
+                <div class="chart-container">
+                    <canvas id="tradeVolumeChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-section">
+                <h2 class="chart-title">Trade Balance Trend</h2>
+                <div class="chart-container">
+                    <canvas id="tradeBalanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="breakdown-grid">
+            <div class="breakdown-section">
+                <h3 class="breakdown-title">🇺🇸 US Exports to China</h3>
+                <ul class="category-list" id="us-exports-breakdown">
+                    <!-- Will be populated by JavaScript -->
+                </ul>
+            </div>
+            
+            <div class="breakdown-section">
+                <h3 class="breakdown-title">🇨🇳 China Exports to US</h3>
+                <ul class="category-list" id="china-exports-breakdown">
+                    <!-- Will be populated by JavaScript -->
+                </ul>
+            </div>
+        </div>
+
+        <div class="timeline-section">
+            <h2 class="chart-title">10-Year Trade Relationship Timeline</h2>
+            <div class="timeline-container">
+                <canvas id="timelineChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class TradeFlowAnalyzer {
+            constructor() {
+                this.currentYear = '2022';
+                this.tradeData = {};
+                this.charts = {};
+                this.init();
+            }
+
+            init() {
+                this.setupEventListeners();
+                this.loadTradeData();
+                this.initializeCharts();
+                this.updateDisplay();
+            }
+
+            setupEventListeners() {
+                document.querySelectorAll('.year-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
+                        e.target.classList.add('active');
+                        this.currentYear = e.target.dataset.year;
+                        this.updateDisplay();
+                    });
+                });
+            }
+
+            loadTradeData() {
+                // Mock trade data - in real implementation, this would come from an API
+                this.tradeData = {
+                    '2020': {
+                        usExports: 124.5,
+                        chinaExports: 452.2,
+                        usExportsBreakdown: [
+                            { category: 'Agricultural Products', value: 26.4, percentage: 21.2 },
+                            { category: 'Machinery & Equipment', value: 18.7, percentage: 15.0 },
+                            { category: 'Chemicals', value: 15.2, percentage: 12.2 },
+                            { category: 'Transportation Equipment', value: 12.8, percentage: 10.3 },
+                            { category: 'Computer & Electronic Products', value: 11.5, percentage: 9.2 },
+                            { category: 'Other', value: 39.9, percentage: 32.1 }
+                        ],
+                        chinaExportsBreakdown: [
+                            { category: 'Computer & Electronic Products', value: 142.8, percentage: 31.6 },
+                            { category: 'Machinery & Equipment', value: 89.4, percentage: 19.8 },
+                            { category: 'Miscellaneous Manufactured', value: 67.2, percentage: 14.9 },
+                            { category: 'Textiles & Apparel', value: 45.6, percentage: 10.1 },
+                            { category: 'Chemicals', value: 38.9, percentage: 8.6 },
+                            { category: 'Other', value: 68.3, percentage: 15.0 }
+                        ]
+                    },
+                    '2021': {
+                        usExports: 151.1,
+                        chinaExports: 506.4,
+                        usExportsBreakdown: [
+                            { category: 'Agricultural Products', value: 32.1, percentage: 21.2 },
+                            { category: 'Machinery & Equipment', value: 22.8, percentage: 15.1 },
+                            { category: 'Chemicals', value: 18.4, percentage: 12.2 },
+                            { category: 'Transportation Equipment', value: 15.5, percentage: 10.3 },
+                            { category: 'Computer & Electronic Products', value: 13.9, percentage: 9.2 },
+                            { category: 'Other', value: 48.4, percentage: 32.0 }
+                        ],
+                        chinaExportsBreakdown: [
+                            { category: 'Computer & Electronic Products', value: 160.1, percentage: 31.6 },
+                            { category: 'Machinery & Equipment', value: 100.3, percentage: 19.8 },
+                            { category: 'Miscellaneous Manufactured', value: 75.4, percentage: 14.9 },
+                            { category: 'Textiles & Apparel', value: 51.1, percentage: 10.1 },
+                            { category: 'Chemicals', value: 43.6, percentage: 8.6 },
+                            { category: 'Other', value: 75.9, percentage: 15.0 }
+                        ]
+                    },
+                    '2022': {
+                        usExports: 153.8,
+                        chinaExports: 536.8,
+                        usExportsBreakdown: [
+                            { category: 'Agricultural Products', value: 32.7, percentage: 21.3 },
+                            { category: 'Machinery & Equipment', value: 23.2, percentage: 15.1 },
+                            { category: 'Chemicals', value: 18.8, percentage: 12.2 },
+                            { category: 'Transportation Equipment', value: 15.8, percentage: 10.3 },
+                            { category: 'Computer & Electronic Products', value: 14.1, percentage: 9.2 },
+                            { category: 'Other', value: 49.2, percentage: 32.0 }
+                        ],
+                        chinaExportsBreakdown: [
+                            { category: 'Computer & Electronic Products', value: 169.6, percentage: 31.6 },
+                            { category: 'Machinery & Equipment', value: 106.3, percentage: 19.8 },
+                            { category: 'Miscellaneous Manufactured', value: 80.0, percentage: 14.9 },
+                            { category: 'Textiles & Apparel', value: 54.2, percentage: 10.1 },
+                            { category: 'Chemicals', value: 46.2, percentage: 8.6 },
+                            { category: 'Other', value: 80.5, percentage: 15.0 }
+                        ]
+                    },
+                    '2023': {
+                        usExports: 144.9,
+                        chinaExports: 427.2,
+                        usExportsBreakdown: [
+                            { category: 'Agricultural Products', value: 30.8, percentage: 21.3 },
+                            { category: 'Machinery & Equipment', value: 21.9, percentage: 15.1 },
+                            { category: 'Chemicals', value: 17.7, percentage: 12.2 },
+                            { category: 'Transportation Equipment', value: 14.9, percentage: 10.3 },
+                            { category: 'Computer & Electronic Products', value: 13.3, percentage: 9.2 },
+                            { category: 'Other', value: 46.3, percentage: 32.0 }
+                        ],
+                        chinaExportsBreakdown: [
+                            { category: 'Computer & Electronic Products', value: 135.0, percentage: 31.6 },
+                            { category: 'Machinery & Equipment', value: 84.6, percentage: 19.8 },
+                            { category: 'Miscellaneous Manufactured', value: 63.7, percentage: 14.9 },
+                            { category: 'Textiles & Apparel', value: 43.1, percentage: 10.1 },
+                            { category: 'Chemicals', value: 36.7, percentage: 8.6 },
+                            { category: 'Other', value: 64.1, percentage: 15.0 }
+                        ]
+                    },
+                    '2024': {
+                        usExports: 142.3,
+                        chinaExports: 398.7,
+                        usExportsBreakdown: [
+                            { category: 'Agricultural Products', value: 30.3, percentage: 21.3 },
+                            { category: 'Machinery & Equipment', value: 21.5, percentage: 15.1 },
+                            { category: 'Chemicals', value: 17.4, percentage: 12.2 },
+                            { category: 'Transportation Equipment', value: 14.6, percentage: 10.3 },
+                            { category: 'Computer & Electronic Products', value: 13.1, percentage: 9.2 },
+                            { category: 'Other', value: 45.4, percentage: 32.0 }
+                        ],
+                        chinaExportsBreakdown: [
+                            { category: 'Computer & Electronic Products', value: 126.0, percentage: 31.6 },
+                            { category: 'Machinery & Equipment', value: 78.9, percentage: 19.8 },
+                            { category: 'Miscellaneous Manufactured', value: 59.4, percentage: 14.9 },
+                            { category: 'Textiles & Apparel', value: 40.3, percentage: 10.1 },
+                            { category: 'Chemicals', value: 34.3, percentage: 8.6 },
+                            { category: 'Other', value: 59.8, percentage: 15.0 }
+                        ]
+                    }
+                };
+            }
+
+            initializeCharts() {
+                this.initializeTradeVolumeChart();
+                this.initializeTradeBalanceChart();
+                this.initializeTimelineChart();
+            }
+
+            initializeTradeVolumeChart() {
+                const ctx = document.getElementById('tradeVolumeChart').getContext('2d');
+                this.charts.tradeVolume = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['2020', '2021', '2022', '2023', '2024'],
+                        datasets: [{
+                            label: 'US Exports to China',
+                            data: [124.5, 151.1, 153.8, 144.9, 142.3],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }, {
+                            label: 'China Exports to US',
+                            data: [452.2, 506.4, 536.8, 427.2, 398.7],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Trade Value (Billions USD)'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            initializeTradeBalanceChart() {
+                const ctx = document.getElementById('tradeBalanceChart').getContext('2d');
+                this.charts.tradeBalance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['2020', '2021', '2022', '2023', '2024'],
+                        datasets: [{
+                            label: 'Trade Balance (China Surplus)',
+                            data: [327.7, 355.3, 383.0, 282.3, 256.4],
+                            backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                            borderColor: '#ef4444',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Trade Balance (Billions USD)'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            initializeTimelineChart() {
+                const ctx = document.getElementById('timelineChart').getContext('2d');
+                this.charts.timeline = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['2015', '2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024'],
+                        datasets: [{
+                            label: 'US Exports to China',
+                            data: [116.2, 115.8, 130.4, 120.3, 106.6, 124.5, 151.1, 153.8, 144.9, 142.3],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.4,
+                            fill: false
+                        }, {
+                            label: 'China Exports to US',
+                            data: [481.9, 462.8, 505.6, 539.5, 452.2, 452.2, 506.4, 536.8, 427.2, 398.7],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.4,
+                            fill: false
+                        }, {
+                            label: 'Total Trade Volume',
+                            data: [598.1, 578.6, 636.0, 659.8, 558.8, 576.7, 657.5, 690.6, 572.1, 541.0],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            borderDash: [5, 5]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Trade Value (Billions USD)'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Year'
+                                }
+                            }
+                        },
+                        interaction: {
+                            mode: 'nearest',
+                            axis: 'x',
+                            intersect: false
+                        }
+                    }
+                });
+            }
+
+            updateDisplay() {
+                const data = this.tradeData[this.currentYear];
+                if (!data) return;
+
+                // Update main statistics
+                document.getElementById('us-exports').textContent = `$${data.usExports}B`;
+                document.getElementById('china-exports').textContent = `$${data.chinaExports}B`;
+                
+                const tradeBalance = data.chinaExports - data.usExports;
+                document.getElementById('trade-balance').textContent = `$${tradeBalance.toFixed(1)}B`;
+                
+                // Calculate growth rate (simplified)
+                const prevYear = this.tradeData[this.currentYear - 1];
+                if (prevYear) {
+                    const totalTrade = data.usExports + data.chinaExports;
+                    const prevTotalTrade = prevYear.usExports + prevYear.chinaExports;
+                    const growthRate = ((totalTrade - prevTotalTrade) / prevTotalTrade) * 100;
+                    document.getElementById('growth-rate').textContent = `${growthRate.toFixed(1)}%`;
+                }
+
+                // Update trade flow diagram
+                document.getElementById('us-to-china').textContent = `$${data.usExports}B`;
+                document.getElementById('china-to-us').textContent = `$${data.chinaExports}B`;
+                document.getElementById('us-total').textContent = `$${data.usExports}B Exports`;
+                document.getElementById('china-total').textContent = `$${data.chinaExports}B Exports`;
+
+                // Update breakdowns
+                this.updateBreakdown('us-exports-breakdown', data.usExportsBreakdown, 'usa');
+                this.updateBreakdown('china-exports-breakdown', data.chinaExportsBreakdown, 'china');
+            }
+
+            updateBreakdown(containerId, breakdownData, country) {
+                const container = document.getElementById(containerId);
+                const maxValue = Math.max(...breakdownData.map(item => item.value));
+                
+                container.innerHTML = breakdownData.map(item => `
+                    <li class="category-item">
+                        <div>
+                            <div class="category-name">${item.category}</div>
+                            <div class="category-value">$${item.value.toFixed(1)}B (${item.percentage.toFixed(1)}%)</div>
+                            <div class="category-bar">
+                                <div class="category-fill ${country}" style="width: ${(item.value / maxValue) * 100}%"></div>
+                            </div>
+                        </div>
+                    </li>
+                `).join('');
+            }
+        }
+
+        // Initialize the trade flow analyzer when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new TradeFlowAnalyzer();
+        });
+    </script>
+</body>
+</html>
